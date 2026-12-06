@@ -17,7 +17,7 @@ rm -rf "$OUT/stage"
 rm -f "$OUT/${NAME}.zip" "$OUT/release.json"
 mkdir -p "$STAGE"
 
-cp ArmoryCheck.toc Core.lua UnitMenus.lua README.md "$STAGE/"
+cp ArmoryCheck.toc Core.lua Popup.lua UnitMenus.lua README.md "$STAGE/"
 
 (cd "$OUT/stage" && zip -qr "../${NAME}.zip" ArmoryCheck)
 

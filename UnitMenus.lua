@@ -25,7 +25,7 @@ local function CreateArmoryButton()
 	function ArmoryButton:OnClick(contextData)
 		local url = ns.GetArmoryLink(contextData)
 		if url then
-			ns.CopyArmoryLink(url)
+			ns.ShowArmoryLink(url)
 		end
 	end
 

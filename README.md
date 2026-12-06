@@ -1,7 +1,8 @@
 # ArmoryCheck
 
-Right-click a player in **World of Warcraft: Forever** and choose **Copy Armory Link**
-to put that character's Blizzard Armory URL on your clipboard.
+Right-click a player in **World of Warcraft: Forever** and choose **Copy Armory Link**.
+A small window opens with that character's Blizzard Armory URL already selected, so
+**Ctrl+C** puts it on your clipboard.
 
 Works from:
 
@@ -40,10 +41,21 @@ https://worldofwarcraft.blizzard.com/en-us/forever/us/armory?q=First
 
 Armory profiles exist from level 10 and update after the character logs out.
 
+## Copying
+
+The client's clipboard API cannot be relied on, so the add-on does not use it.
+Instead the link is shown in a text box that is focused and selected when it
+opens:
+
+- **Ctrl+C** copies the whole link. The hint turns green to confirm.
+- The box is read-only: typing, pasting, or cutting restores the link and
+  selects it again, so a stray keypress cannot destroy it.
+- Clicking the window re-selects the link; **Esc** or the close button dismisses it.
+
 ## Notes
 
 - Battle.net friends and Discord users are not Forever characters and are skipped.
-- The add-on does not decide identity for you: it copies a URL and leaves opening
+- The add-on does not decide identity for you: it shows a URL and leaves opening
   it to your browser.
 - Unit names can be secret in restricted maps and PvP/encounter lockdowns. When
   the name is restricted, the menu item is hidden instead of producing a broken URL.

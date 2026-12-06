@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: ArmoryCheck
 ## Notes: Copy a World of Warcraft: Forever Armory link from unit and chat context menus.
-## Version: 1.0.1
+## Version: 1.1.0
 ## X-Category: Interface Enhancements
 ## X-Forever: 1
 
 Core.lua
+Popup.lua
 UnitMenus.lua

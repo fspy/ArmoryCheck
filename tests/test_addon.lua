@@ -16,6 +16,8 @@ local function define(name, value)
 	return value
 end
 
+local function noop() end
+
 local frames = {}
 local function Fire(event, argument)
 	for _, frame in ipairs(frames) do
@@ -25,16 +27,111 @@ local function Fire(event, argument)
 	end
 end
 
-define("CreateFrame", function(kind)
-	local frame = { events = {} }
-	function frame:RegisterEvent(event)
+-- A widget records the handful of calls the add-on is expected to make.
+-- Unlisted methods are accepted as no-ops so a template change does not need
+-- a fixture change, while unknown *globals* still fail below.
+local function NewWidget(kind, name, parent, template)
+	local widget = {
+		kind = kind,
+		name = name,
+		parent = parent,
+		template = template,
+		events = {},
+		scripts = {},
+		shown = true,
+		text = "",
+		focused = false,
+		highlighted = false,
+	}
+
+	setmetatable(widget, {
+		__index = function()
+			return noop
+		end,
+	})
+
+	function widget:RegisterEvent(event)
 		self.events[event] = true
 	end
-	function frame:SetScript(script, handler)
-		self.OnEvent = handler
+
+	function widget:SetScript(script, handler)
+		self.scripts[script] = handler
+		if script == "OnEvent" then
+			self.OnEvent = handler
+		end
 	end
-	frames[#frames + 1] = frame
-	return frame
+
+	function widget:GetScript(script)
+		return self.scripts[script]
+	end
+
+	function widget:Show()
+		self.shown = true
+	end
+
+	function widget:Hide()
+		self.shown = false
+	end
+
+	function widget:IsShown()
+		return self.shown
+	end
+
+	function widget:IsVisible()
+		return self.shown
+	end
+
+	function widget:SetText(text)
+		self.text = tostring(text or "")
+		self.highlighted = false
+		local handler = self.scripts.OnTextChanged
+		if handler then
+			handler(self, false)
+		end
+	end
+
+	function widget:GetText()
+		return self.text
+	end
+
+	function widget:SetFocus()
+		self.focused = true
+	end
+
+	function widget:ClearFocus()
+		self.focused = false
+	end
+
+	function widget:HasFocus()
+		return self.focused
+	end
+
+	function widget:HighlightText()
+		self.highlighted = true
+	end
+
+	function widget:CreateFontString()
+		return NewWidget("FontString", nil, self)
+	end
+
+	function widget:CreateTexture()
+		return NewWidget("Texture", nil, self)
+	end
+
+	function widget:GetFrameLevel()
+		return 1
+	end
+
+	function widget:GetName()
+		return self.name
+	end
+
+	frames[#frames + 1] = widget
+	return widget
+end
+
+define("CreateFrame", function(kind, name, parent, template)
+	return NewWidget(kind, name, parent, template)
 end)
 
 define("CreateFromMixins", function(...)
@@ -73,12 +170,26 @@ function playerMenu:GetEntries()
 end
 UnitPopupMenus.PLAYER = playerMenu
 
+-- UI contracts used by the copy window.
+define("UIParent", CreateFrame("Frame", "UIParent"))
+define("BackdropTemplateMixin", {})
+define("GameFontNormal", {})
+define("GameFontHighlight", {})
+define("GameFontDisableSmall", {})
+define("C_Timer", {
+	After = function(_, callback)
+		callback()
+	end,
+})
+local controlDown = false
+define("IsControlKeyDown", function()
+	return controlDown
+end)
+
 -- Client state
 local unitNames = {}
 local unitIsPlayer = true
 local region = 1
-local lastCopied
-local lastMessage
 local loadAddOnCalls = {}
 
 define("UnitNameUnmodified", function(unit)
@@ -96,16 +207,6 @@ end)
 define("GetCurrentRegion", function()
 	return region
 end)
-
-define("CopyToClipboard", function(text)
-	lastCopied = text
-end)
-
-define("DEFAULT_CHAT_FRAME", {
-	AddMessage = function(self, message)
-		lastMessage = message
-	end,
-})
 
 define("C_AddOns", {
 	LoadAddOn = function(name)
@@ -135,10 +236,10 @@ setmetatable(_G, {
 
 -- Load the add-on files the way the client does.
 local ns = {}
-local core = assert(loadfile(root .. "/Core.lua"))
-core("ArmoryCheck", ns)
-local menus = assert(loadfile(root .. "/UnitMenus.lua"))
-menus("ArmoryCheck", ns)
+for _, file in ipairs({ "Core.lua", "Popup.lua", "UnitMenus.lua" }) do
+	local chunk = assert(loadfile(root .. "/" .. file))
+	chunk("ArmoryCheck", ns)
+end
 
 local function assertEqual(actual, expected, label)
 	if actual ~= expected then
@@ -153,6 +254,24 @@ assert(playerMenu.AssembleMenuEntries ~= TopLevelMenuMixin.AssembleMenuEntries,
 	"menu should be patched")
 
 local BASE = "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory"
+
+local function popup()
+	return ns.GetArmoryLinkPopup()
+end
+
+-- The clicked entry must show the link selected in the copy window; the
+-- add-on must not depend on CopyToClipboard.
+local function assertShownURL(expected, label)
+	local frame = popup()
+	assert(frame:IsShown(), label .. ": copy window shown")
+	assertEqual(frame.box:GetText(), expected, label .. ": copy window text")
+	assert(frame.box.focused, label .. ": copy box focused")
+	assert(frame.box.highlighted, label .. ": copy window text selected")
+end
+
+local function assertHidden(label)
+	assert(not popup():IsShown(), label .. ": copy window hidden")
+end
 
 -- Target frame right-click (player target).
 unitNames.target = { "Ada", "Brightwood" }
@@ -169,34 +288,54 @@ local button = entries[2]
 assert(button:CanShow(context), "entry should show for a player target")
 assertEqual(button:GetText(context), "Copy Armory Link", "button text")
 button:OnClick(context)
-assertEqual(lastCopied, BASE .. "/character/ada-brightwood", "target URL")
-assert(lastMessage and lastMessage:find("ada-brightwood", 1, true), "chat confirmation")
+assertShownURL(BASE .. "/character/ada-brightwood", "target URL")
+
+-- The copy window is reused and its contents replaced on the next click.
+local frame = popup()
+assert(frame == popup(), "one copy window instance")
+
+-- ESC closes it; the box is focused so the key reaches it.
+frame.box.scripts.OnEscapePressed(frame.box)
+assertHidden("after Escape")
+
+-- Typing cannot overwrite the link: the box is read-only.
+button:OnClick(context)
+frame.box.scripts.OnChar(frame.box, "x")
+assertEqual(frame.box:GetText(), BASE .. "/character/ada-brightwood", "typing restores the link")
+assert(frame.box.highlighted, "typing re-selects the link")
+
+-- Ctrl+C is confirmed in the hint, and the window stays up.
+assertEqual(frame.hint:GetText(), ns.Strings.POPUP_HINT, "copy hint")
+controlDown = true
+frame.box.scripts.OnKeyDown(frame.box, "C")
+controlDown = false
+assertEqual(frame.hint:GetText(), ns.Strings.POPUP_COPIED, "copied confirmation")
+
+-- The next link resets the hint.
+button:OnClick(context)
+assertEqual(frame.hint:GetText(), ns.Strings.POPUP_HINT, "hint reset on show")
 
 -- Chat player name right-click (link name already uses a dash).
-lastCopied = nil
 context = { name = "Ada-Brightwood", lineID = 11, chatType = "SAY" }
 assert(button:CanShow(context), "entry should show for a chat player")
 button:OnClick(context)
-assertEqual(lastCopied, BASE .. "/character/ada-brightwood", "chat URL")
+assertShownURL(BASE .. "/character/ada-brightwood", "chat URL")
 
 -- Chat link that used a space instead of the link separator.
-lastCopied = nil
 context = { name = "Ada Brightwood", lineID = 11, chatType = "SAY" }
 button:OnClick(context)
-assertEqual(lastCopied, BASE .. "/character/ada-brightwood", "space-separated chat URL")
+assertShownURL(BASE .. "/character/ada-brightwood", "space-separated chat URL")
 
 -- First name only falls back to the Armory search.
-lastCopied = nil
 context = { name = "Ada", lineID = 11, chatType = "SAY" }
 button:OnClick(context)
-assertEqual(lastCopied, BASE .. "?q=Ada", "search fallback URL")
+assertShownURL(BASE .. "?q=Ada", "search fallback URL")
 
 -- Who list right-click: FRIEND menu with no chat line identity fields.
-lastCopied = nil
 context = { which = "FRIEND", name = "Ada-Brightwood" }
 assert(button:CanShow(context), "entry should show for the Who list")
 button:OnClick(context)
-assertEqual(lastCopied, BASE .. "/character/ada-brightwood", "Who list URL")
+assertShownURL(BASE .. "/character/ada-brightwood", "Who list URL")
 
 -- Battle.net friends are not Forever characters.
 context = { name = "Ada-Brightwood", lineID = 11, bnetIDAccount = 42 }
@@ -212,13 +351,13 @@ unitIsPlayer = true
 context = { unit = "Player-4618-00BCBDC7" }
 assertEqual(ns.GetArmoryLink(context), nil, "GUID unit hidden")
 
--- Restricted (secret) identity.
+-- Restricted (secret) identity never opens the copy window.
 unitIsPlayer = true
-lastCopied = nil
+popup():Hide()
 context = { name = { __secret = true }, lineID = 11, chatType = "SAY" }
 assertEqual(button:CanShow(context), false, "secret name hidden")
 button:OnClick(context)
-assertEqual(lastCopied, nil, "secret name copies nothing")
+assertHidden("secret name")
 
 -- Europe uses the en-gb / eu paths.
 region = 3

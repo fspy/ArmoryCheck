@@ -1,4 +1,4 @@
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
 local issecretvalue = issecretvalue
 local lower = strlower or string.lower
@@ -7,8 +7,10 @@ local type = type
 
 ns.Strings = {
 	COPY_LINK = "Copy Armory Link",
-	COPY_LINK_TOOLTIP = "Copies this character's Blizzard Armory URL.",
-	COPIED = "Armory link copied to clipboard:",
+	COPY_LINK_TOOLTIP = "Shows this character's Blizzard Armory URL to copy with Ctrl+C.",
+	POPUP_TITLE = "Armory Link",
+	POPUP_HINT = "The link is selected. Press Ctrl+C to copy it, Esc to close.",
+	POPUP_COPIED = "Copied. Press Esc to close.",
 }
 
 -- Forever has no realms. The Armory identifies a character by its two names,
@@ -158,11 +160,4 @@ function ns.GetArmoryLink(contextData)
 	-- Surname unavailable (for example a first-name-only group member): the
 	-- Armory search still resolves the character by first name.
 	return ns.GetArmorySearchURL(name)
-end
-
-function ns.CopyArmoryLink(url)
-	CopyToClipboard(url)
-	if DEFAULT_CHAT_FRAME then
-		DEFAULT_CHAT_FRAME:AddMessage(format("|cff33ff99%s|r: %s %s", ADDON_NAME, ns.Strings.COPIED, url))
-	end
 end
