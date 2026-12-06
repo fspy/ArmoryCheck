@@ -5,6 +5,7 @@ local C_Timer = C_Timer
 local IsControlKeyDown = IsControlKeyDown
 
 local WIDTH, HEIGHT = 620, 96
+local CLOSE_DELAY = 0.6
 local LINK_COLOR = { 0.55, 0.75, 1.0 }
 local HINT_COLOR = { 0.62, 0.62, 0.62 }
 local DONE_COLOR = { 0.20, 0.90, 0.60 }
@@ -122,10 +123,20 @@ local function CreatePopup()
 			self:HighlightText()
 		end
 	end)
-	box:SetScript("OnKeyDown", function(_, key)
+	box:SetScript("OnKeyUp", function(_, key)
 		if key == "C" and IsControlKeyDown() then
 			hint:SetText(ns.Strings.POPUP_COPIED)
 			hint:SetTextColor(DONE_COLOR[1], DONE_COLOR[2], DONE_COLOR[3])
+			-- The client copies on key down, so the clipboard already has the
+			-- link by now. Close after the confirmation, unless another link
+			-- replaced this one first.
+			local token = {}
+			frame.closeToken = token
+			C_Timer.After(CLOSE_DELAY, function()
+				if frame.closeToken == token then
+					frame:Hide()
+				end
+			end)
 		end
 	end)
 	frame:SetScript("OnMouseDown", SelectAll)
@@ -151,6 +162,7 @@ function ns.ShowArmoryLink(url)
 	end
 
 	local frame = ns.GetArmoryLinkPopup()
+	frame.closeToken = nil
 	frame.box.link = url
 	frame.box:SetText(url)
 	frame.hint:SetText(ns.Strings.POPUP_HINT)

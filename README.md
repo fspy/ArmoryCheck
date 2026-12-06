@@ -47,7 +47,8 @@ The client's clipboard API cannot be relied on, so the add-on does not use it.
 Instead the link is shown in a text box that is focused and selected when it
 opens:
 
-- **Ctrl+C** copies the whole link. The hint turns green to confirm.
+- **Ctrl+C** copies the whole link; the window confirms and closes itself a
+  moment later.
 - The box is read-only: typing, pasting, or cutting restores the link and
   selects it again, so a stray keypress cannot destroy it.
 - Clicking the window re-selects the link; **Esc** or the close button dismisses it.

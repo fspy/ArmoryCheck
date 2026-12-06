@@ -19,6 +19,7 @@ end
 local function noop() end
 
 local frames = {}
+local timers = {}
 local function Fire(event, argument)
 	for _, frame in ipairs(frames) do
 		if frame.events[event] and frame.OnEvent then
@@ -178,9 +179,17 @@ define("GameFontHighlight", {})
 define("GameFontDisableSmall", {})
 define("C_Timer", {
 	After = function(_, callback)
-		callback()
+		timers[#timers + 1] = callback
 	end,
 })
+
+-- Runs queued C_Timer callbacks in order, including ones queued while running.
+local function RunTimers()
+	while timers[1] do
+		local callback = table.remove(timers, 1)
+		callback()
+	end
+end
 local controlDown = false
 define("IsControlKeyDown", function()
 	return controlDown
@@ -304,15 +313,24 @@ frame.box.scripts.OnChar(frame.box, "x")
 assertEqual(frame.box:GetText(), BASE .. "/character/ada-brightwood", "typing restores the link")
 assert(frame.box.highlighted, "typing re-selects the link")
 
--- Ctrl+C is confirmed in the hint, and the window stays up.
+-- Ctrl+C turns the hint green and the window closes itself shortly after.
 assertEqual(frame.hint:GetText(), ns.Strings.POPUP_HINT, "copy hint")
 controlDown = true
-frame.box.scripts.OnKeyDown(frame.box, "C")
+frame.box.scripts.OnKeyUp(frame.box, "C")
 controlDown = false
 assertEqual(frame.hint:GetText(), ns.Strings.POPUP_COPIED, "copied confirmation")
+assert(frame:IsShown(), "window stays up for the confirmation")
+RunTimers()
+assertHidden("after Ctrl+C")
 
--- The next link resets the hint.
+-- A pending auto-close is dropped when another link replaces the window.
 button:OnClick(context)
+controlDown = true
+frame.box.scripts.OnKeyUp(frame.box, "C")
+controlDown = false
+button:OnClick(context)
+RunTimers()
+assert(frame:IsShown(), "new link survives a pending close")
 assertEqual(frame.hint:GetText(), ns.Strings.POPUP_HINT, "hint reset on show")
 
 -- Chat player name right-click (link name already uses a dash).

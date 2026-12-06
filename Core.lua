@@ -10,7 +10,7 @@ ns.Strings = {
 	COPY_LINK_TOOLTIP = "Shows this character's Blizzard Armory URL to copy with Ctrl+C.",
 	POPUP_TITLE = "Armory Link",
 	POPUP_HINT = "The link is selected. Press Ctrl+C to copy it, Esc to close.",
-	POPUP_COPIED = "Copied. Press Esc to close.",
+	POPUP_COPIED = "Copied.",
 }
 
 -- Forever has no realms. The Armory identifies a character by its two names,
