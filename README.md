@@ -60,4 +60,16 @@ globals:
 lua5.1 tests/test_addon.lua
 ```
 
+Build a release artifact with:
+
+```sh
+./package.sh
+```
+
+This writes `dist/ArmoryCheck-<version>.zip` and `dist/release.json`. Attach both
+to the GitHub release. The `release.json` is what tells WowUp's GitHub provider
+that the zip is a Forever build; without it (or a `-forever` filename suffix),
+WowUp reports a missing asset on a Forever install. WowUp shows the asset
+filename as the version for GitHub addons, so each release needs a new filename.
+
 Not affiliated with Blizzard Entertainment.
